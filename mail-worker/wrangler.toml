@@ -1,19 +1,24 @@
-name = "cloud-mail"
+# Production deployment for the pl-cloud-mail branch (mal.edu.pl).
+name = "pl-cloud-mail"
 main = "src/index.js"
 compatibility_date = "2025-06-04"
 keep_vars = true
+
+[[routes]]
+pattern = "mal.edu.pl"
+custom_domain = true
 
 [observability]
 enabled = true
 
 [[d1_databases]]
 binding = "db"			# D1 binding name; do not change
-database_name = "cloud-mail-db"
-database_id = "42c9a1e3-49b5-44e2-9ef0-4c65bcf272e3"
+database_name = "pl-cloud-mail-db"
+database_id = "3c8a6398-8f74-476d-9804-980bcd09069e"
 
 [[kv_namespaces]]
 binding = "kv"			# KV binding name; do not change
-id = "71104e01aa7841b18d691c9e56260d6b"
+id = "9e13eeea61ea4a18a354825d1af8d1d9"
 
 #[[r2_buckets]]
 #binding = "r2"			# R2 binding name; do not change
@@ -50,8 +55,8 @@ new_sqlite_classes = ["MailHub"]
 #ai_model = ""			# AI model; defaults to @cf/meta/llama-3.1-8b-instruct-fast
 #analysis_cache = false			# Enable analytics cache
 #orm_log = false			# SQL logging
-#domain = []				# Mail domains; multiple allowed, e.g. ["example1.com","example2.com"]
-#admin = ""					# Admin email, e.g. admin@example.com
+domain = ["mal.edu.pl"]
+admin = "admin@mal.edu.pl"
 #password = ""				# Admin password; used on init if the admin user does not exist
 #jwt_secret = ""			# JWT secret; any random string
 

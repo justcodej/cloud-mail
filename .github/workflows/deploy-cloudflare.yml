@@ -11,6 +11,9 @@ on:
 jobs:
   Deploy-cloud-mail:
     name: 🏗️ Build and Deploy
+    # This inherited workflow uses the original site's repository secrets.
+    # Deploy pl-cloud-mail with its own Cloudflare Workers Builds project.
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
 
     env:
