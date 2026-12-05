@@ -2,6 +2,9 @@
   <div class="user-box">
     <div class="header-actions">
       <Icon class="icon" icon="ion:add-outline" width="23" height="23" @click="openAdd"/>
+      <el-button v-if="generatedUsers.length" size="small" @click="showGeneratedUsers = true">
+        {{ t('lastGeneratedUsers', { count: generatedUsers.length }) }}
+      </el-button>
       <div class="search">
         <el-input
             v-model="params.email"
@@ -163,8 +166,27 @@
         </el-button>
       </div>
     </el-dialog>
-    <el-dialog v-model="showAdd" :title="$t('addUser')" @closed="resetAddForm">
+    <el-dialog v-model="showAdd" :title="$t('addUser')" @closed="resetAddForm"
+               :close-on-click-modal="!addLoading" :close-on-press-escape="!addLoading" :show-close="!addLoading">
       <div class="container">
+        <el-radio-group v-model="addMode" :disabled="addLoading" :aria-label="t('userCreationMode')">
+          <el-radio value="random">{{ t('randomUser') }}</el-radio>
+          <el-radio value="manual">{{ t('manualUser') }}</el-radio>
+        </el-radio-group>
+        <template v-if="addMode === 'random'">
+          <div class="random-user-field">
+            <label>{{ t('randomUserDomain') }}</label>
+            <el-select v-model="addForm.suffix" :disabled="addLoading" :aria-label="t('randomUserDomain')">
+              <el-option v-for="item in domainList" :key="item" :label="item.replace(/^@/, '')" :value="item"/>
+            </el-select>
+          </div>
+          <div class="random-user-field">
+            <label>{{ t('randomUserCount') }}</label>
+            <el-input-number v-model="randomUserCount" :min="1" :max="100" :step="1" step-strictly
+                             controls-position="right" :disabled="addLoading" :aria-label="t('randomUserCount')"/>
+          </div>
+        </template>
+        <template v-else>
         <el-input v-model="addForm.email" type="text" :placeholder="$t('emailAccount')" autocomplete="off" @keyup.enter="submit">
           <template #append>
             <div @click.stop="openSelect">
@@ -191,13 +213,44 @@
           </template>
         </el-input>
         <el-input type="password" v-model="addForm.password" :placeholder="$t('password')" @keyup.enter="submit"/>
-        <el-select v-model="addForm.type" :placeholder="$t('perm')">
+        </template>
+        <el-select v-model="addForm.type" :placeholder="$t('perm')" :disabled="addLoading" :aria-label="t('perm')">
           <el-option v-for="item in roleList" :label="item.name" :value="item.roleId" :key="item.roleId"/>
         </el-select>
         <el-button class="btn" type="primary" @click="submit" :loading="addLoading"
-        >{{ $t('add') }}
+        >{{ addMode === 'random' ? t('generateUsers') : t('add') }}
         </el-button>
       </div>
+    </el-dialog>
+    <el-dialog v-model="showGeneratedUsers" class="generated-users-dialog"
+               :title="t('randomUsersCreated', { count: generatedUsers.length })">
+      <p class="generated-users-hint">{{ t('randomUsersSaveHint') }}</p>
+      <el-table :data="generatedUsers" row-key="email" max-height="420" class="generated-users-table">
+        <el-table-column prop="email" :label="t('emailAccount')" min-width="240"/>
+        <el-table-column prop="password" :label="t('password')" min-width="245"/>
+        <el-table-column :label="t('action')" width="90" fixed="right">
+          <template #default="{ row }">
+            <el-button size="small" @click="copyGeneratedUsers([row])">{{ t('copy') }}</el-button>
+          </template>
+        </el-table-column>
+      </el-table>
+      <div class="generated-users-cards">
+        <div v-for="row in generatedUsers" :key="row.email" class="generated-user-card">
+          <div class="generated-user-details">
+            <span>{{ t('emailAccount') }}</span>
+            <code>{{ row.email }}</code>
+            <span>{{ t('password') }}</span>
+            <code>{{ row.password }}</code>
+          </div>
+          <el-button size="small" @click="copyGeneratedUsers([row])">{{ t('copy') }}</el-button>
+        </div>
+      </div>
+      <template #footer>
+        <el-button @click="showGeneratedUsers = false">{{ t('randomUsersClose') }}</el-button>
+        <el-button type="primary" :disabled="!generatedUsers.length" @click="copyGeneratedUsers(generatedUsers)">
+          {{ t('copyAllUsers') }}
+        </el-button>
+      </template>
     </el-dialog>
     <el-dialog class="account-dialog" v-model="accountShow" :title="t('userAccount')" @closed="resetAccountList" >
       <el-table :data="accountList" style="height: 480px" v-loading="accountLoading" element-loading-background="transparent" :empty-text="accountLoading ? '' : null">
@@ -385,6 +438,7 @@ import {
   userSetStatus,
   userSetType,
   userAdd,
+  userAddRandom,
   userRestSendCount,
   userRestore,
   userDeleteAccount,
@@ -460,6 +514,10 @@ const triggerRef = ref({
   }
 })
 const domainList = settingStore.domainList
+const addMode = ref('random')
+const randomUserCount = ref(1)
+const generatedUsers = ref([])
+const showGeneratedUsers = ref(false)
 
 const addForm = reactive({
   email: '',
@@ -708,6 +766,8 @@ const openSelect = () => {
 function resetAddForm() {
   addForm.email = ''
   addForm.password = ''
+  addMode.value = 'random'
+  randomUserCount.value = 1
 }
 
 function openAdd() {
@@ -717,6 +777,7 @@ function openAdd() {
 function submit() {
 
   if (addLoading.value) return
+  if (addMode.value === 'random') return submitRandomUsers()
 
   if (!addForm.email) {
     ElMessage({
@@ -778,6 +839,47 @@ function submit() {
   }).finally(res => {
     addLoading.value = false
   })
+}
+
+async function submitRandomUsers() {
+  if (!Number.isInteger(randomUserCount.value) || randomUserCount.value < 1 || randomUserCount.value > 100) {
+    ElMessage({ message: t('randomUserCountInvalid'), type: 'error', plain: true })
+    return
+  }
+  if (!addForm.suffix) {
+    ElMessage({ message: t('randomUserDomainRequired'), type: 'error', plain: true })
+    return
+  }
+  if (!addForm.type) {
+    ElMessage({ message: t('emptyRole'), type: 'error', plain: true })
+    return
+  }
+  addLoading.value = true
+  try {
+    const data = await userAddRandom({
+      domain: addForm.suffix.replace(/^@/, ''),
+      count: randomUserCount.value,
+      type: addForm.type,
+    })
+    generatedUsers.value = data.users
+    showAdd.value = false
+    showGeneratedUsers.value = true
+    getUserList(false)
+  } catch {
+    // The shared request handler displays errors; keep the form available for correction.
+  } finally {
+    addLoading.value = false
+  }
+}
+
+async function copyGeneratedUsers(rows) {
+  const text = rows.map(row => `${row.email}\t${row.password}`).join('\n')
+  try {
+    await navigator.clipboard.writeText(text)
+    ElMessage({ message: t('copySuccessMsg'), type: 'success', plain: true })
+  } catch {
+    ElMessage({ message: t('copyFailMsg'), type: 'error', plain: true })
+  }
 }
 
 
@@ -1107,6 +1209,75 @@ function adjustWidth() {
     width: calc(100% - 40px) !important;
     margin-right: 20px !important;
     margin-left: 20px !important;
+  }
+}
+
+:deep(.generated-users-dialog) {
+  width: min(760px, calc(100% - 32px)) !important;
+  margin-left: auto !important;
+  margin-right: auto !important;
+}
+
+.random-user-field {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+
+  .el-input-number {
+    width: 100%;
+  }
+}
+
+.generated-users-hint {
+  margin: 0 0 16px;
+  color: var(--el-text-color-secondary);
+  line-height: 1.6;
+}
+
+.generated-users-table {
+  user-select: text;
+  font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+}
+
+.generated-users-cards {
+  display: none;
+  max-height: min(420px, 55vh);
+  overflow-y: auto;
+}
+
+.generated-user-card {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 14px 0;
+  border-bottom: 1px solid var(--el-border-color-lighter);
+}
+
+.generated-user-details {
+  flex: 1;
+  min-width: 0;
+  user-select: text;
+
+  span {
+    display: block;
+    color: var(--el-text-color-secondary);
+    font-size: 12px;
+  }
+
+  code {
+    display: block;
+    margin: 4px 0 8px;
+    overflow-wrap: anywhere;
+  }
+}
+
+@media (max-width: 600px) {
+  .generated-users-table {
+    display: none;
+  }
+
+  .generated-users-cards {
+    display: block;
   }
 }
 

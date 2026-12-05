@@ -1,4 +1,6 @@
 const zh = {
+	randomUsersCount: '创建数量必须为1至{{max}}之间的整数',
+	randomUsersRetry: '随机账号生成发生冲突，请重试',
 	IncorrectPwd: '密码输入错误',
 	addAccountDisabled: '添加邮箱功能已关闭',
 	regDisabled: '注册功能已关闭',
