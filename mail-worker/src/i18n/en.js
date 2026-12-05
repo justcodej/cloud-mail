@@ -1,4 +1,6 @@
 const en = {
+	randomUsersCount: 'Quantity must be an integer between 1 and {{max}}',
+	randomUsersRetry: 'Could not generate unique credentials. Please try again.',
 	IncorrectPwd: 'Incorrect password',
 	addAccountDisabled: 'Add Email Address feature is disabled',
 	regDisabled: 'Sign up is disabled',

@@ -3,6 +3,7 @@ import userService from '../service/user-service';
 import result from '../model/result';
 import userContext from '../security/user-context';
 import accountService from '../service/account-service';
+import randomUserService from '../service/random-user-service';
 
 app.delete('/user/delete', async (c) => {
 	await userService.physicsDelete(c, c.req.query());
@@ -32,6 +33,13 @@ app.get('/user/list', async (c) => {
 app.post('/user/add', async (c) => {
 	await userService.add(c, await c.req.json());
 	return c.json(result.ok());
+});
+
+app.post('/user/addRandom', async (c) => {
+	c.header('Cache-Control', 'no-store');
+	c.header('Pragma', 'no-cache');
+	const users = await randomUserService.add(c, await c.req.json());
+	return c.json(result.ok({ users }));
 });
 
 app.put('/user/resetSendCount', async (c) => {
